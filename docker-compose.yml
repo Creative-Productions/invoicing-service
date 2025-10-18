@@ -1,0 +1,43 @@
+version: "3.8"
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: invoicing-service-db
+    environment:
+      POSTGRES_USER: ticketing
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ticketing_invoicing
+    ports:
+      - "5442:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  invoicing-service:
+    build: .
+    container_name: invoicing-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3012
+      DATABASE_URL: postgresql://ticketing:password@postgres:5432/ticketing_invoicing
+      AUDIT_SERVICE_URL: http://audit-service:3005
+      TICKET_SERVICE_URL: http://ticket-service:3003
+      PARAMETRIZATION_SERVICE_URL: http://parametrization-service:3015
+      FISCAL_RETENTION_DAYS: 2555
+    ports:
+      - "3012:3012"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ./temp/pdfs:/app/temp/pdfs
+    command: npm run dev
+
+volumes:
+  postgres_data:
